@@ -55,10 +55,10 @@ jobs:
           python -c "from release_source import build_release, verify_release; print('Verified source files:', verify_release(build_release(destination='build/release')))"
       - uses: actions/upload-artifact@v7
         with:
-          name: source-v1.1.2
+          name: source-v1.2.0
           path: |
-            build/release/codex-quota-float-1.1.2.zip
-            build/release/codex-quota-float-1.1.2.zip.sha256
+            build/release/codex-quota-float-1.2.0.zip
+            build/release/codex-quota-float-1.2.0.zip.sha256
           if-no-files-found: error
 
   windows-executable:
@@ -84,14 +84,87 @@ jobs:
         run: python windows/build_exe.py
       - uses: actions/upload-artifact@v7
         with:
-          name: windows-x64-v1.1.2
+          name: windows-x64-v1.2.0
           path: |
-            release/CodexQuotaFloat-1.1.2-windows-x64.exe
-            release/CodexQuotaFloat-1.1.2-windows-x64.exe.sha256
-            release/CodexQuotaFloat-1.1.2-windows-x64.zip
-            release/CodexQuotaFloat-1.1.2-windows-x64.zip.sha256
-            release/codex-quota-float-1.1.2.zip
-            release/codex-quota-float-1.1.2.zip.sha256
+            release/CodexQuotaFloat-1.2.0-windows-x64.exe
+            release/CodexQuotaFloat-1.2.0-windows-x64.exe.sha256
+            release/CodexQuotaFloat-1.2.0-windows-x64.zip
+            release/CodexQuotaFloat-1.2.0-windows-x64.zip.sha256
+            release/codex-quota-float-1.2.0.zip
+            release/codex-quota-float-1.2.0.zip.sha256
             release/DEPENDENCY_SOURCES.md
           if-no-files-found: error
           compression-level: 0
+
+  macos-application:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build universal macOS app and test the extracted ZIP offline
+        run: |
+          bash macos/build.sh
+          bash macos/test.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal-v1.2.0
+          path: |
+            release/CodexQuotaFloat-1.2.0-macos-universal.zip
+            release/CodexQuotaFloat-1.2.0-macos-universal.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: >-
+      github.repository == 'ShuyuYan/codex-quota-float' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.head_commit.message == 'Release v1.2.0 with native macOS support'
+    needs: [windows-executable, macos-application]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: windows-x64-v1.2.0
+          path: release
+      - uses: actions/download-artifact@v5
+        with:
+          name: macos-universal-v1.2.0
+          path: release
+      - name: Verify all downloads and create a new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          sha256sum -c ./*.sha256
+          test "$(find . -type f | wc -l)" -eq 9
+          gh release create v1.2.0 ./* --target "$GITHUB_SHA" \
+            --title "Codex Quota Float v1.2.0 — macOS / Windows / Linux" --notes-file - <<'NOTES'
+          新增 macOS 原生版。三端均可显示五小时和每周剩余额度、重置时间，支持拖动置顶、切换外观和单实例运行。请先使用 ChatGPT 账号登录 Codex。
+
+          ## macOS 13 及以上
+
+          下载 **`CodexQuotaFloat-1.2.0-macos-universal.zip`**，解压，将 `CodexQuotaFloat.app` 拖入“应用程序”后双击。支持 Apple 芯片和 Intel，无需 Python。默认跟随屏幕大小调整，右键可改为小、中、大。程序仅作本地签名，未经 Apple 公证。
+
+          ## Windows 10 / 11 x64
+
+          下载 **`CodexQuotaFloat-1.2.0-windows-x64.exe`** 双击启动。也可下载同名便携 ZIP，内含 EXE、说明、许可证及对应源码。依赖源码获取说明见 `DEPENDENCY_SOURCES.md`。
+
+          ## Linux X11
+
+          下载三端源码 **`codex-quota-float-1.2.0.zip`** 并解压，使用 Python 3.10+ 在项目根目录运行以下命令。Linux 目录保留原版 11 个文件。
+
+          ```bash
+          cd linux
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r ../requirements.txt
+          bash run.sh --background
+          ```
+
+          升级前请先退出旧版。各下载包均附同名 `.sha256` 校验文件。详见 [安装与校验说明](https://github.com/ShuyuYan/codex-quota-float/blob/v1.2.0/README.md) 和 [更新记录](https://github.com/ShuyuYan/codex-quota-float/blob/v1.2.0/CHANGELOG.md)。
+
+          GPL-3.0-only。社区项目，与 OpenAI 无隶属关系。
+          NOTES

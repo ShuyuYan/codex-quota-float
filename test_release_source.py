@@ -55,7 +55,9 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual((windows_checkout / "SHA256SUMS").read_bytes(), zipped.read(prefix + "SHA256SUMS"))
                 self.assertIn(b"\r\n", zipped.read(prefix + "windows/run.cmd"))
                 self.assertNotIn(b"\r", zipped.read(prefix + "linux/run.sh"))
-                self.assertEqual((zipped.getinfo(prefix + "linux/run.sh").external_attr >> 16) & 0o777, 0o755)
+                for script in ("linux/run.sh", "macos/run.sh", "macos/build.sh", "macos/test.sh"):
+                    self.assertEqual((zipped.getinfo(prefix + script).external_attr >> 16) & 0o777, 0o755)
+                self.assertIn(prefix + "macos/Quota.swift", zipped.namelist())
 
     def test_linux_program_matches_recorded_original_and_changes_stop_packaging(self):
         self.assertEqual(release_source.verify_linux_baseline(), len(release_source.LINUX_FILES))

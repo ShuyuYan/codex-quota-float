@@ -10,7 +10,7 @@ import sys
 import zipfile
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.2.0"
 LINUX_SOURCE_COMMIT = "f8548e61435ad884d88f672a7999caacb06b21bb"
 LINUX_FILES = (
     "app.py", "runtime.py", "quota_reader.py", "run.sh", "install_shortcut.py",
@@ -23,11 +23,16 @@ WINDOWS_FILES = (
     "test_app.py", "test_runtime.py", "test_quota_reader.py", "test_windows_shortcut.py",
     "build_exe.py", "requirements-build.txt", "DEPENDENCY_SOURCES.md",
 )
+MACOS_FILES = (
+    "App.swift", "Widget.swift", "Quota.swift", "main.swift", "icon.swift",
+    "build.sh", "run.sh", "test.sh", "tests/main.swift", "quota-icon.svg", "preview-widget.png",
+)
 PUBLIC_FILES = (
     ".gitattributes", ".gitignore", ".github/workflows/tests.yml",
     "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md",
     "requirements.txt", "release_source.py", "test_release_source.py", "test_build_exe.py", "LINUX_BASELINE.json",
     *("linux/" + name for name in LINUX_FILES),
+    *("macos/" + name for name in MACOS_FILES),
     *("windows/" + name for name in WINDOWS_FILES),
 )
 _HOME_PATH = re.compile(r"/(?:home|Users)/([^/\s\"'<>]+)(?:/|$)")
@@ -105,7 +110,7 @@ def build_release(source=PROJECT_ROOT, destination=None, refresh_checksums=False
             info = zipfile.ZipInfo(f"{prefix}/{name}", date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
-            info.external_attr = (0o100755 if name == "linux/run.sh" else 0o100644) << 16
+            info.external_attr = (0o100755 if name.endswith(".sh") else 0o100644) << 16
             zipped.writestr(info, data, compresslevel=9)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix(".zip.sha256").write_bytes(f"{digest}  {archive.name}\n".encode("utf-8"))
